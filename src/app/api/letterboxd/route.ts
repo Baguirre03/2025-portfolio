@@ -9,7 +9,7 @@ interface LetterboxdMovie {
   imageUrl?: string;
 }
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
     const letterboxdUsername = process.env.LETTERBOXD_USERNAME;
 
@@ -36,12 +36,10 @@ export async function GET(request: Request) {
 
     const xmlText = await response.text();
     const movies = parseLetterboxdRSS(xmlText);
-    const limitParam = new URL(request.url).searchParams.get("limit");
-    const limit = limitParam ? Math.min(parseInt(limitParam, 10) || 0, 500) : undefined;
-    const result = limit != null ? movies.slice(0, limit) : movies;
 
+    // Return only recent movies (last 10)
     return NextResponse.json(
-      { movies: result },
+      { movies: movies.slice(0, 10) },
       {
         headers: {
           "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=300",

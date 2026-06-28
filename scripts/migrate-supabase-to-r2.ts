@@ -18,6 +18,8 @@
  * public_url is already updated.
  */
 
+import { existsSync, readFileSync } from "fs";
+import { resolve } from "path";
 import { createClient } from "@supabase/supabase-js";
 import {
   HeadObjectCommand,
@@ -27,6 +29,34 @@ import {
 
 const PUBLIC_VISIBILITY = "photos-public";
 const PRIVATE_VISIBILITY = "photos-private";
+
+function loadEnvLocal() {
+  const envPath = resolve(process.cwd(), ".env.local");
+  if (!existsSync(envPath)) return;
+
+  for (const line of readFileSync(envPath, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+
+    const separator = trimmed.indexOf("=");
+    if (separator === -1) continue;
+
+    const key = trimmed.slice(0, separator).trim();
+    let value = trimmed.slice(separator + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+
+    if (!process.env[key]) {
+      process.env[key] = value;
+    }
+  }
+}
+
+loadEnvLocal();
 
 type PhotoRow = {
   id: string;

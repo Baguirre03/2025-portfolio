@@ -12,17 +12,34 @@ import {
   Linkedin,
   Github,
   Mail,
-  Music2,
+  BookOpen,
+  Film,
 } from "lucide-react";
 import { BlogH1 } from "@/components/blog-h1";
 
 type RecentPost = { slug: string; title: string };
+type Book = { title: string; author: string; link: string; imageUrl?: string };
+type Movie = {
+  title: string;
+  year?: string;
+  link: string;
+  watchedDate?: string;
+  rating?: string;
+  imageUrl?: string;
+};
 
 export default function HomePage() {
   const [isTimelineOpen, setIsTimelineOpen] = useState(true);
   const [isBlogOpen, setIsBlogOpen] = useState(true);
   const [isToolsOpen, setIsToolsOpen] = useState(true);
+  const [isMediaOpen, setIsMediaOpen] = useState(true);
+  const [activeTab, setActiveTab] = useState<"reading" | "movies">("reading");
   const [recentPosts, setRecentPosts] = useState<RecentPost[]>([]);
+  const [books, setBooks] = useState<Book[]>([]);
+  const [movies, setMovies] = useState<Movie[]>([]);
+  // const [headerState, setHeaderState] = useState(0);
+
+  // const headers = [""];
 
   useEffect(() => {
     fetch("/api/recent-posts?limit=2")
@@ -31,32 +48,92 @@ export default function HomePage() {
       .catch(() => setRecentPosts([]));
   }, []);
 
+  useEffect(() => {
+    fetch("/api/goodreads")
+      .then((r) => r.json())
+      .then((data) => setBooks(data.books || []))
+      .catch(() => setBooks([]));
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/letterboxd")
+      .then((r) => r.json())
+      .then((data) => setMovies(data.movies || []))
+      .catch(() => setMovies([]));
+  }, []);
+
+  // const triggerConfetti = useCallback(() => {
+  //   const count = 200;
+  //   const defaults = {
+  //     origin: { y: 0.7 },
+  //     zIndex: 9999,
+  //   };
+
+  //   function fire(particleRatio: number, opts: object) {
+  //     const confettiModule = (
+  //       window as unknown as { confetti?: (config: unknown) => void }
+  //     ).confetti;
+  //     if (confettiModule) {
+  //       confettiModule({
+  //         ...defaults,
+  //         ...opts,
+  //         particleCount: Math.floor(count * particleRatio),
+  //       });
+  //     }
+  //   }
+
+  //   fire(0.25, {
+  //     spread: 26,
+  //     startVelocity: 55,
+  //   });
+  //   fire(0.2, {
+  //     spread: 60,
+  //   });
+  //   fire(0.35, {
+  //     spread: 100,
+  //     decay: 0.91,
+  //     scalar: 0.8,
+  //   });
+  //   fire(0.1, {
+  //     spread: 120,
+  //     startVelocity: 25,
+  //     decay: 0.92,
+  //     scalar: 1.2,
+  //   });
+  //   fire(0.1, {
+  //     spread: 120,
+  //     startVelocity: 45,
+  //   });
+  // }, []);
+
+  // const handleHeaderClick = useCallback(() => {
+  //   const nextState = (headerState + 1) % headers.length;
+  //   setHeaderState(nextState);
+
+  //   // Trigger confetti when cycling back to the first header
+  //   if (nextState === 0) {
+  //     triggerConfetti();
+  //   }
+  // }, [headerState, headers.length, triggerConfetti]);
+
   return (
     <>
       <div className="mx-auto max-w-2xl px-6 pt-5 pb-16 flex flex-col justify-center overflow-hidden gap-5">
         <div>
+          {/* <h1
+            onClick={handleHeaderClick}
+            className="text-4xl font-light tracking-tight text-foreground sm:text-5xl mb-8 cursor-pointer select-none"
+          >
+            {headers[headerState]}
+          </h1> */}
+
           <div className="prose prose-lg max-w-none">
             <h2 className="text-3xl font-medium tracking-tight text-foreground mb-4">
               Ben A
             </h2>
             <p className="text-muted-foreground text-base leading-relaxed">
-              Building, learning, and living!<br></br> You should check out my
-              favorite pages:{" "}
-              <Link
-                href="/photography"
-                className="text-primary hover:text-primary/80 transition-colors"
-              >
-                Photography{" "}
-              </Link>
-              or{" "}
-              <Link
-                href="/media"
-                className="text-primary hover:text-primary/80 transition-colors"
-              >
-                Media
-              </Link>
+              Building, learning, and living!
             </p>
-
             <div className="mt-8">
               <button
                 onClick={() => setIsTimelineOpen(!isTimelineOpen)}
@@ -278,6 +355,159 @@ export default function HomePage() {
                   index={index == recentPosts.length - 1 ? -1 : index}
                 />
               ))}
+            </div>
+          </div>
+        </div>
+        <div>
+          <button
+            onClick={() => setIsMediaOpen(!isMediaOpen)}
+            className="flex items-center gap-2 text-3xl font-medium tracking-tight text-foreground hover:text-primary transition-colors mb-4 group cursor-pointer"
+          >
+            What I&apos;m Reading & Watching
+            <ChevronDown
+              className={`w-4 h-4 transition-transform duration-200 ${
+                isMediaOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+          <div
+            className={`overflow-hidden transition-all duration-300 ease-in-out ${
+              isMediaOpen ? "max-h-[800px] opacity-100" : "max-h-0 opacity-0"
+            }`}
+          >
+            <div className="ml-2 pb-3">
+              {/* Tab buttons */}
+              <div className="flex gap-4 mb-4 border-b border-border">
+                <button
+                  onClick={() => setActiveTab("reading")}
+                  className={`pb-2 px-1 text-base font-medium transition-colors ${
+                    activeTab === "reading"
+                      ? "text-foreground border-b-2 border-primary"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="w-4 h-4" />
+                    Currently Reading
+                  </div>
+                </button>
+                <button
+                  onClick={() => setActiveTab("movies")}
+                  className={`pb-2 px-1 text-base font-medium transition-colors ${
+                    activeTab === "movies"
+                      ? "text-foreground border-b-2 border-primary"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Film className="w-4 h-4" />
+                    Recent Movies
+                  </div>
+                </button>
+              </div>
+
+              {/* Tab content */}
+              {activeTab === "reading" && (
+                <div className="space-y-3">
+                  {books.length > 0 ? (
+                    books.map((book, index) => (
+                      <div
+                        key={index}
+                        className="group border-b border-border group-hover:border-primary/30 transition-colors pb-3"
+                      >
+                        <Link
+                          href={book.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="flex items-start gap-3">
+                            {book.imageUrl && (
+                              <Image
+                                src={book.imageUrl}
+                                alt={book.title}
+                                width={48}
+                                height={72}
+                                className="rounded shrink-0"
+                              />
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <h3 className="text-lg font-medium text-foreground hover:text-primary transition-colors">
+                                {book.title}
+                              </h3>
+                              <p className="text-muted-foreground text-sm mt-1">
+                                by {book.author}
+                              </p>
+                            </div>
+                          </div>
+                        </Link>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-muted-foreground">
+                      No books currently being read.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {activeTab === "movies" && (
+                <div className="space-y-3">
+                  {movies.length > 0 ? (
+                    movies.map((movie, index) => (
+                      <div
+                        key={index}
+                        className="group border-b border-border group-hover:border-primary/30 transition-colors pb-3"
+                      >
+                        <Link
+                          href={movie.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="flex items-start gap-3">
+                            {movie.imageUrl && (
+                              <Image
+                                src={movie.imageUrl}
+                                alt={movie.title}
+                                width={48}
+                                height={72}
+                                className="rounded shrink-0"
+                              />
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <h3 className="text-lg font-medium text-foreground hover:text-primary transition-colors">
+                                  {movie.title}
+                                </h3>
+                                {movie.year && (
+                                  <span className="text-muted-foreground text-sm">
+                                    ({movie.year})
+                                  </span>
+                                )}
+                                {movie.rating && (
+                                  <span className="text-primary text-sm">
+                                    {movie.rating}
+                                  </span>
+                                )}
+                              </div>
+                              {movie.watchedDate && (
+                                <p className="text-muted-foreground text-sm mt-1">
+                                  Watched {movie.watchedDate}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </Link>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-muted-foreground">
+                      No recent movies found.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
