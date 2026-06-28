@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import {
+  createSignedUrl,
+  deleteObject,
+  isPhotoBucket,
+  moveObject,
+  PRIVATE_BUCKET,
+} from "@/lib/r2";
 
 export async function PATCH(
   request: Request,
@@ -46,12 +53,14 @@ export async function PATCH(
   if (body.published_date === null || typeof body.published_date === "string")
     allowed.published_date = body.published_date || null;
   if (Array.isArray(body.tags))
-    allowed.tags = body.tags.filter(
-      (t: unknown) => typeof t === "string" && t.trim().length > 0,
-    ).map((t: string) => t.trim().toLowerCase());
+    allowed.tags = body.tags
+      .filter(
+        (t: unknown) => typeof t === "string" && t.trim().length > 0,
+      )
+      .map((t: string) => t.trim().toLowerCase());
 
   const newBucket =
-    body.bucket === "photos-public" || body.bucket === "photos-private"
+    typeof body.bucket === "string" && isPhotoBucket(body.bucket)
       ? body.bucket
       : null;
 
@@ -62,7 +71,6 @@ export async function PATCH(
     );
   }
 
-  // Use service role to bypass RLS -- admin check is already done above
   const adminClient = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -76,7 +84,6 @@ export async function PATCH(
     },
   );
 
-  // If bucket changed, move the file between storage buckets
   if (newBucket) {
     const { data: current } = await adminClient
       .from("photos")
@@ -85,26 +92,14 @@ export async function PATCH(
       .single();
 
     if (current && current.bucket !== newBucket) {
-      const { data: fileData } = await adminClient.storage
-        .from(current.bucket)
-        .download(current.filename);
+      const publicUrl = await moveObject(
+        current.bucket,
+        newBucket,
+        current.filename,
+      );
 
-      if (fileData) {
-        await adminClient.storage
-          .from(newBucket)
-          .upload(current.filename, fileData, { upsert: true });
-
-        await adminClient.storage
-          .from(current.bucket)
-          .remove([current.filename]);
-
-        const { data: urlData } = adminClient.storage
-          .from(newBucket)
-          .getPublicUrl(current.filename);
-
-        allowed.bucket = newBucket;
-        allowed.public_url = urlData.publicUrl;
-      }
+      allowed.bucket = newBucket;
+      allowed.public_url = publicUrl;
     }
   }
 
@@ -123,15 +118,10 @@ export async function PATCH(
     );
   }
 
-  // For private-bucket photos, return a signed URL so the client can display it
   let photo = data;
-  if (photo.bucket === "photos-private") {
-    const { data: signed } = await adminClient.storage
-      .from("photos-private")
-      .createSignedUrl(photo.filename, 60 * 60);
-    if (signed?.signedUrl) {
-      photo = { ...photo, public_url: signed.signedUrl };
-    }
+  if (photo.bucket === PRIVATE_BUCKET) {
+    const signedUrl = await createSignedUrl(photo.bucket, photo.filename, 60 * 60);
+    photo = { ...photo, public_url: signedUrl };
   }
 
   return NextResponse.json({ photo });
@@ -183,7 +173,6 @@ export async function DELETE(
     },
   );
 
-  // Get the photo record first to know which bucket/file to delete
   const { data: photo, error: fetchError } = await adminClient
     .from("photos")
     .select("filename, bucket")
@@ -194,10 +183,8 @@ export async function DELETE(
     return NextResponse.json({ error: "Photo not found" }, { status: 404 });
   }
 
-  // Delete from storage
-  await adminClient.storage.from(photo.bucket).remove([photo.filename]);
+  await deleteObject(photo.bucket, photo.filename);
 
-  // Delete the database record
   const { error: deleteError } = await adminClient
     .from("photos")
     .delete()

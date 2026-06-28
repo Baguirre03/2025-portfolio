@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { createSignedUrl, PRIVATE_BUCKET } from "@/lib/r2";
 import type { Photo } from "@/lib/types";
 
 const DEFAULT_LIMIT = 24;
@@ -29,11 +30,11 @@ export async function GET(request: Request) {
           },
           setAll(cookiesToSet) {
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set({ name, value, ...options })
+              cookieStore.set({ name, value, ...options }),
             );
           },
         },
-      }
+      },
     );
 
     const {
@@ -57,20 +58,16 @@ export async function GET(request: Request) {
     const items = photos ?? [];
     const nextCursor = hasMore ? cursor + limit : null;
 
-    // For private photos and admins, generate short-lived signed URLs
     const result = await Promise.all(
       items.map(async (p: Photo) => {
-        if (p.bucket === "photos-private" && role === "admin") {
-          const { data: signed } = await supabase.storage
-            .from("photos-private")
-            .createSignedUrl(p.filename, 60 * 60); // 1 hour
-          return { ...p, public_url: signed?.signedUrl ?? p.public_url };
+        if (p.bucket === PRIVATE_BUCKET && role === "admin") {
+          const signedUrl = await createSignedUrl(p.bucket, p.filename, 60 * 60);
+          return { ...p, public_url: signedUrl };
         }
         return p;
-      })
+      }),
     );
 
-    // Only cache publicly for anonymous users; admin responses include signed URLs
     const cacheControl =
       role === "admin"
         ? "private, no-store, max-age=0"
@@ -78,13 +75,13 @@ export async function GET(request: Request) {
 
     return NextResponse.json(
       { photos: result, nextCursor },
-      { headers: { "Cache-Control": cacheControl } }
+      { headers: { "Cache-Control": cacheControl } },
     );
   } catch (error) {
     console.error("Error fetching photos:", error);
     return NextResponse.json(
       { error: "Failed to load photos" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

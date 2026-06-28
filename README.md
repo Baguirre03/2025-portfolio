@@ -9,7 +9,7 @@ A modern, fast personal portfolio showcasing projects, writing, and photography.
 
 - **Projects**: Highlight selected work with clean cards and responsive layout
 - **Blog**: Markdown-based posts from `content/blog` with frontmatter (`title`, `date`, `excerpt`)
-- **Photography**: Supabase Storage backed gallery with public and private buckets
+- **Photography**: Cloudflare R2 backed gallery with public and private prefixes
 - **Dark mode**: Theme toggle with system preference support
 - **Responsive & accessible**: Built with semantic HTML and accessible UI primitives
 
@@ -20,7 +20,8 @@ A modern, fast personal portfolio showcasing projects, writing, and photography.
 - **UI Components**: shadcn/ui (Radix UI + `class-variance-authority`, `clsx`), `lucide-react`
 - **State/Theme**: `next-themes`
 - **Content**: Markdown via `gray-matter` and `react-markdown`
-- **Data + Auth + Storage**: Supabase (`@supabase/ssr`, `@supabase/supabase-js`)
+- **Data + Auth**: Supabase (`@supabase/ssr`, `@supabase/supabase-js`)
+- **Photo Storage**: Cloudflare R2 via `@aws-sdk/client-s3`
 - **Images**: Next.js Image, optional `sharp`
 - **Utilities**: `date-fns`, `uuid`, `tailwind-merge`
 - **Build & Lint**: Turbopack, ESLint (next/core-web-vitals)

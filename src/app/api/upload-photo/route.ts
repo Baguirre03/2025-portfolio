@@ -2,10 +2,15 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { v4 as uuidv4 } from "uuid";
+import {
+  createSignedUrl,
+  getPublicObjectUrl,
+  PRIVATE_BUCKET,
+  PUBLIC_BUCKET,
+  uploadObject,
+  deleteObject,
+} from "@/lib/r2";
 import { ALLOWED_FILE_TYPES, MAX_FILE_SIZE } from "@/lib/upload";
-
-const PUBLIC_BUCKET = "photos-public";
-const PRIVATE_BUCKET = "photos-private";
 
 export async function POST(request: Request) {
   const cookieStore = await cookies();
@@ -20,21 +25,22 @@ export async function POST(request: Request) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set({ name, value, ...options })
+            cookieStore.set({ name, value, ...options }),
           );
         },
       },
-    }
+    },
   );
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
+  const role = user?.app_metadata?.role as string | undefined;
+  if (!user || role !== "admin") {
     return NextResponse.json(
-      { success: false, error: "Not authenticated" },
-      { status: 401 }
+      { success: false, error: "Not authorized" },
+      { status: 403 },
     );
   }
 
@@ -44,7 +50,7 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) {
     return NextResponse.json(
       { success: false, error: "File is required" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -53,17 +59,17 @@ export async function POST(request: Request) {
       {
         success: false,
         error: `Unsupported file type. Allowed: ${ALLOWED_FILE_TYPES.join(
-          ", "
+          ", ",
         )}`,
       },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
   if (file.size > MAX_FILE_SIZE) {
     return NextResponse.json(
       { success: false, error: "File exceeds maximum size (20MB)" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -83,30 +89,25 @@ export async function POST(request: Request) {
   const bucket = isPublic ? PUBLIC_BUCKET : PRIVATE_BUCKET;
   const fileExt = file.name.split(".").pop();
   const fileName = `${uuidv4()}${fileExt ? `.${fileExt}` : ""}`;
-  const filePath = fileName;
 
   try {
-    const { error: uploadError } = await supabase.storage
-      .from(bucket)
-      .upload(filePath, file, {
-        cacheControl: "3600",
-        upsert: false,
-      });
+    const fileBuffer = Buffer.from(await file.arrayBuffer());
+    await uploadObject(bucket, fileName, fileBuffer, {
+      contentType: file.type,
+      cacheControl: "public, max-age=3600",
+    });
 
-    if (uploadError) {
-      throw uploadError;
-    }
-
-    const { data: urlData } = supabase.storage
-      .from(bucket)
-      .getPublicUrl(filePath);
+    const storedUrl =
+      bucket === PUBLIC_BUCKET
+        ? getPublicObjectUrl(bucket, fileName)
+        : `private://${fileName}`;
 
     const { data: photoRecord, error: insertError } = await supabase
       .from("photos")
       .insert([
         {
           filename: fileName,
-          public_url: urlData.publicUrl,
+          public_url: storedUrl,
           title: title || file.name,
           description,
           file_size: file.size,
@@ -121,20 +122,25 @@ export async function POST(request: Request) {
       .single();
 
     if (insertError) {
-      await supabase.storage.from(bucket).remove([filePath]);
+      await deleteObject(bucket, fileName);
       throw insertError;
     }
+
+    const responseUrl =
+      bucket === PRIVATE_BUCKET
+        ? await createSignedUrl(bucket, fileName, 60 * 60)
+        : storedUrl;
 
     return NextResponse.json(
       {
         success: true,
         photo: photoRecord,
-        publicUrl: urlData.publicUrl,
+        publicUrl: responseUrl,
       },
       {
         status: 200,
         headers: { "Cache-Control": "no-store" },
-      }
+      },
     );
   } catch (error) {
     const errorMessage =
@@ -142,7 +148,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       { success: false, error: errorMessage },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
