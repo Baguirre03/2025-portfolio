@@ -33,7 +33,7 @@ export default function HomePage() {
   const [isBlogOpen, setIsBlogOpen] = useState(true);
   const [isToolsOpen, setIsToolsOpen] = useState(true);
   const [isMediaOpen, setIsMediaOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState<"reading" | "movies">("reading");
+  const [activeTab, setActiveTab] = useState<"reading" | "movies">("movies");
   const [recentPosts, setRecentPosts] = useState<RecentPost[]>([]);
   const [books, setBooks] = useState<Book[]>([]);
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -379,19 +379,6 @@ export default function HomePage() {
               {/* Tab buttons */}
               <div className="flex gap-4 mb-4 border-b border-border">
                 <button
-                  onClick={() => setActiveTab("reading")}
-                  className={`pb-2 px-1 text-base font-medium transition-colors ${
-                    activeTab === "reading"
-                      ? "text-foreground border-b-2 border-primary"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <BookOpen className="w-4 h-4" />
-                    Currently Reading
-                  </div>
-                </button>
-                <button
                   onClick={() => setActiveTab("movies")}
                   className={`pb-2 px-1 text-base font-medium transition-colors ${
                     activeTab === "movies"
@@ -402,6 +389,19 @@ export default function HomePage() {
                   <div className="flex items-center gap-2">
                     <Film className="w-4 h-4" />
                     Recent Movies
+                  </div>
+                </button>
+                <button
+                  onClick={() => setActiveTab("reading")}
+                  className={`pb-2 px-1 text-base font-medium transition-colors ${
+                    activeTab === "reading"
+                      ? "text-foreground border-b-2 border-primary"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="w-4 h-4" />
+                    Currently Reading
                   </div>
                 </button>
               </div>

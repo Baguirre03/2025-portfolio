@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 const SERIALIZD_BASE = "https://www.serializd.com";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const username = process.env.SERIALIZD_USERNAME ?? "baguirre";
     const url = `${SERIALIZD_BASE}/user/${username}/shows`;
@@ -21,6 +21,14 @@ export async function GET() {
 
     const html = await res.text();
     const nextData = parseNextData(html);
+    if (new URL(request.url).searchParams.get("debug") === "1") {
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync("/tmp/serializd.html", html);
+      writeFileSync(
+        "/tmp/serializd-next.json",
+        JSON.stringify(nextData, null, 2),
+      );
+    }
 
     const details = nextData?.props?.pageProps?.data?.details ?? {};
     const profileUrl = `${SERIALIZD_BASE}/user/${username}`;
