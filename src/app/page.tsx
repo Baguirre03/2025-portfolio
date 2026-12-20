@@ -128,21 +128,21 @@ export default function HomePage() {
             <h2 className="text-3xl font-medium tracking-tight text-foreground mb-4">
               Ben A
             </h2>
-            <p className="mt-2 flex gap-3 text-base font-medium text-foreground">
-              <Link href="https://www.linkedin.com/in/ben-aguirre" target="_blank" rel="noopener noreferrer" className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary">
+            <p className="text-muted-foreground text-base leading-relaxed">
+              Building, learning, and living!
+            </p>
+            <p className="mt-1 flex gap-3 text-sm font-medium text-muted-foreground">
+              <Link href="https://www.linkedin.com/in/ben-aguirre" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-foreground hover:underline hover:underline-offset-4">
                 LinkedIn
               </Link>
               <span aria-hidden="true">/</span>
-              <Link href="https://github.com/Baguirre03" target="_blank" rel="noopener noreferrer" className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary">
+              <Link href="https://github.com/Baguirre03" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-foreground hover:underline hover:underline-offset-4">
                 GitHub
               </Link>
               <span aria-hidden="true">/</span>
-              <Link href="mailto:baguirre@luc.edu" className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary">
+              <Link href="mailto:baguirre@luc.edu" className="transition-colors hover:text-foreground hover:underline hover:underline-offset-4">
                 Email
               </Link>
-            </p>
-            <p className="text-muted-foreground text-base leading-relaxed">
-              Building, learning, and living!
             </p>
             <div className="mt-8">
               <button
