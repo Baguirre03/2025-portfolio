@@ -9,9 +9,6 @@ import {
   FileText,
   Terminal,
   Globe,
-  Linkedin,
-  Github,
-  Mail,
   BookOpen,
   Film,
 } from "lucide-react";
@@ -131,6 +128,19 @@ export default function HomePage() {
             <h2 className="text-3xl font-medium tracking-tight text-foreground mb-4">
               Ben A
             </h2>
+            <p className="mt-2 flex gap-3 text-base font-medium text-foreground">
+              <Link href="https://www.linkedin.com/in/ben-aguirre" target="_blank" rel="noopener noreferrer" className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary">
+                LinkedIn
+              </Link>
+              <span aria-hidden="true">/</span>
+              <Link href="https://github.com/Baguirre03" target="_blank" rel="noopener noreferrer" className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary">
+                GitHub
+              </Link>
+              <span aria-hidden="true">/</span>
+              <Link href="mailto:baguirre@luc.edu" className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary">
+                Email
+              </Link>
+            </p>
             <p className="text-muted-foreground text-base leading-relaxed">
               Building, learning, and living!
             </p>
@@ -566,33 +576,6 @@ export default function HomePage() {
         </div>
       </div>
 
-      <div className="fixed bottom-6 left-6 hidden flex-col gap-3 md:flex">
-        <Link
-          href="mailto:baguirre@luc.edu"
-          className="rounded-full bg-background/80 p-3 text-muted-foreground shadow-sm ring-1 ring-border transition-all hover:text-foreground hover:shadow-md"
-        >
-          <Mail className="h-4 w-4 transition-transform hover:scale-110" />
-          <span className="sr-only">Email Ben Aguirre</span>
-        </Link>
-        <Link
-          href="https://www.linkedin.com/in/ben-aguirre"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-full bg-background/80 p-3 text-muted-foreground shadow-sm ring-1 ring-border transition-all hover:text-foreground hover:shadow-md"
-        >
-          <Linkedin className="h-4 w-4 transition-transform hover:scale-110" />
-          <span className="sr-only">LinkedIn</span>
-        </Link>
-        <Link
-          href="https://github.com/Baguirre03"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-full bg-background/80 p-3 text-muted-foreground shadow-sm ring-1 ring-border transition-all hover:text-foreground hover:shadow-md"
-        >
-          <Github className="h-4 w-4 transition-transform hover:scale-110" />
-          <span className="sr-only">GitHub</span>
-        </Link>
-      </div>
     </>
   );
 }
