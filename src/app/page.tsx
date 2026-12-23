@@ -5,16 +5,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ChevronDown,
-  Code,
-  FileText,
-  Terminal,
-  Globe,
   BookOpen,
   Film,
 } from "lucide-react";
-import { BlogH1 } from "@/components/blog-h1";
 
-type RecentPost = { slug: string; title: string };
 type Book = { title: string; author: string; link: string; imageUrl?: string };
 type Movie = {
   title: string;
@@ -27,23 +21,13 @@ type Movie = {
 
 export default function HomePage() {
   const [isTimelineOpen, setIsTimelineOpen] = useState(true);
-  const [isBlogOpen, setIsBlogOpen] = useState(true);
-  const [isToolsOpen, setIsToolsOpen] = useState(true);
   const [isMediaOpen, setIsMediaOpen] = useState(true);
   const [activeTab, setActiveTab] = useState<"reading" | "movies">("movies");
-  const [recentPosts, setRecentPosts] = useState<RecentPost[]>([]);
   const [books, setBooks] = useState<Book[]>([]);
   const [movies, setMovies] = useState<Movie[]>([]);
   // const [headerState, setHeaderState] = useState(0);
 
   // const headers = [""];
-
-  useEffect(() => {
-    fetch("/api/recent-posts?limit=2")
-      .then((r) => r.json())
-      .then(setRecentPosts)
-      .catch(() => setRecentPosts([]));
-  }, []);
 
   useEffect(() => {
     fetch("/api/goodreads")
@@ -341,35 +325,6 @@ export default function HomePage() {
         </div>
         <div>
           <button
-            onClick={() => setIsBlogOpen(!isBlogOpen)}
-            className="flex items-center gap-2 text-3xl font-medium tracking-tight text-foreground hover:text-primary transition-colors mb-4 group cursor-pointer"
-          >
-            Recent Blog Posts
-            <ChevronDown
-              className={`w-4 h-4 transition-transform duration-200 ${
-                isBlogOpen ? "rotate-180" : ""
-              }`}
-            />
-          </button>
-          <div
-            className={`overflow-hidden transition-all duration-300 ease-in-out ${
-              isBlogOpen ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
-            }`}
-          >
-            <div className="space-y-3 ml-2 pb-3">
-              {recentPosts.map((post, index) => (
-                <BlogH1
-                  key={post.slug}
-                  title={post.title}
-                  href={`/blog/${post.slug}`}
-                  index={index == recentPosts.length - 1 ? -1 : index}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-        <div>
-          <button
             onClick={() => setIsMediaOpen(!isMediaOpen)}
             className="flex items-center gap-2 text-3xl font-medium tracking-tight text-foreground hover:text-primary transition-colors mb-4 group cursor-pointer"
           >
@@ -518,59 +473,6 @@ export default function HomePage() {
                   )}
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-        <div>
-          <button
-            onClick={() => setIsToolsOpen(!isToolsOpen)}
-            className="flex items-center gap-2 text-3xl font-medium tracking-tight text-foreground hover:text-primary transition-colors mb-4 group cursor-pointer"
-          >
-            Some Tools I&apos;ve Been Enjoying Recently
-            <ChevronDown
-              className={`w-4 h-4 transition-transform duration-200 ${
-                isToolsOpen ? "rotate-180" : ""
-              }`}
-            />
-          </button>
-          <div
-            className={`overflow-hidden transition-all duration-300 ease-in-out ${
-              isToolsOpen ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
-            }`}
-          >
-            <div className="space-y-3 ml-2">
-              <div className="group border-b border-border group-hover:border-primary/30 transition-colors pb-3">
-                <div className="flex items-center gap-2">
-                  <Code className="w-4 h-4 text-primary" />
-                  <h3 className="text-lg font-medium text-foreground hover:text-primary transition-colors py-2">
-                    IDE: Cursor
-                  </h3>
-                </div>
-              </div>
-              <div className="group border-b border-border group-hover:border-primary/30 transition-colors pb-3">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-primary" />
-                  <h3 className="text-lg font-medium text-foreground hover:text-primary transition-colors py-2">
-                    Note taking: Obsidian
-                  </h3>
-                </div>
-              </div>
-              <div className="group border-b border-border group-hover:border-primary/30 transition-colors pb-3">
-                <div className="flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-primary" />
-                  <h3 className="text-lg font-medium text-foreground hover:text-primary transition-colors py-2">
-                    Terminal: Ghostty
-                  </h3>
-                </div>
-              </div>
-              <div className="group border-b border-border group-hover:border-primary/30 transition-colors pb-3">
-                <div className="flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-primary" />
-                  <h3 className="text-lg font-medium text-foreground hover:text-primary transition-colors py-2">
-                    Browser: Chrome
-                  </h3>
-                </div>
-              </div>
             </div>
           </div>
         </div>
