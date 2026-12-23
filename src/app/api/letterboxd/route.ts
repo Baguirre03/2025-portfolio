@@ -7,6 +7,7 @@ interface LetterboxdMovie {
   watchedDate?: string;
   rating?: string;
   imageUrl?: string;
+  review?: string;
 }
 
 export async function GET() {
@@ -91,6 +92,25 @@ function parseLetterboxdRSS(xmlText: string): LetterboxdMovie[] {
       }
     }
 
+    const review = descriptionMatch?.[1]
+      .replace(/<img\b[^>]*>/gi, "")
+      .replace(/<br\s*\/?\s*>/gi, "\n")
+      .replace(/<\/p\s*>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&(#(?:x[0-9a-f]+|[0-9]+)|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code: string) => {
+        const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+        if (!code.startsWith("#")) return named[code.toLowerCase()] ?? entity;
+        const value = code[1].toLowerCase() === "x"
+          ? parseInt(code.slice(2), 16)
+          : parseInt(code.slice(1), 10);
+        return Number.isFinite(value) && value > 0 && value <= 0x10ffff
+          ? String.fromCodePoint(value)
+          : entity;
+      })
+      .replace(/[\t ]+/g, " ")
+      .replace(/\n\s*\n+/g, "\n\n")
+      .trim();
+
     let rating: string | undefined;
     if (memberRatingMatch) {
       const numericRating = parseFloat(memberRatingMatch[1]);
@@ -113,15 +133,22 @@ function parseLetterboxdRSS(xmlText: string): LetterboxdMovie[] {
 
     if (filmTitleMatch && linkMatch) {
       movies.push({
-        title: filmTitleMatch[1].trim(),
+        title: decodeXml(filmTitleMatch[1].trim()),
         year: filmYearMatch ? filmYearMatch[1].trim() : undefined,
         link: linkMatch[1].trim(),
         watchedDate: watchedDateMatch ? watchedDateMatch[1].trim() : undefined,
         rating,
         imageUrl,
+        review: review || undefined,
       });
     }
   }
 
   return movies;
+}
+
+function decodeXml(value: string): string {
+  return value.replace(/&(?:amp|lt|gt|quot|apos);/g, (entity) =>
+    ({ "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" })[entity] ?? entity,
+  );
 }

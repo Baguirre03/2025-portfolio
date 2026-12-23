@@ -10,7 +10,7 @@ const mockRssXml = `
       <letterboxd:watchedDate>2025-01-20</letterboxd:watchedDate>
       <letterboxd:memberRating>4.5</letterboxd:memberRating>
       <link>https://letterboxd.com/film/inception/</link>
-      <description><![CDATA[<img src="https://example.com/inception.jpg" />]]></description>
+      <description><![CDATA[<p><img src="https://example.com/inception.jpg" /></p><p>Great &amp; strange.<br />Loved it.</p>]]></description>
     </item>
   </channel>
 </rss>
@@ -52,8 +52,9 @@ describe("GET /api/letterboxd", () => {
     expect(data.movies).toBeDefined();
     expect(data.movies.length).toBeGreaterThanOrEqual(1);
     expect(data.movies[0]).toMatchObject({
-      title: expect.any(String),
+      title: "Inception",
       link: expect.any(String),
+      review: "Great & strange.\nLoved it.",
     });
     expect(response.headers.get("Cache-Control")).toContain("s-maxage=3600");
   });

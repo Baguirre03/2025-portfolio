@@ -1,82 +1,69 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET } from "../serializd/route";
 
-const mockHtmlWithNextData = `
-<!DOCTYPE html>
-<html>
-<head></head>
-<body>
-  <script id="__NEXT_DATA__" type="application/json">
-  {"props":{"pageProps":{"data":{"details":{"showWatchedCount":42,"reviewCount":10}}}}}
-  </script>
-</body>
-</html>
-`;
-
 describe("GET /api/serializd", () => {
-  const originalEnv = process.env;
-
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
-    process.env = { ...originalEnv };
+    delete process.env.SERIALIZD_USERNAME;
   });
 
-  it("returns Serializd data on success", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        text: () => Promise.resolve(mockHtmlWithNextData),
+  it("returns watched shows from the watched endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({
+        items: [{ showId: 123, showName: "Example", bannerImage: "/poster.jpg", premierDate: "2024-01-01" }],
+        numberOfShows: 42,
       }),
-    );
+    });
+    vi.stubGlobal("fetch", fetchMock);
 
-    const response = await GET(new Request("http://localhost:3000/api/serializd"));
+    const response = await GET();
     const data = await response.json();
 
     expect(response.status).toBe(200);
-    expect(data.username).toBeDefined();
-    expect(data.profileUrl).toContain("serializd.com");
-    expect(data.watchedUrl).toBeDefined();
-    expect(data.reviewsUrl).toBeDefined();
+    expect(data.source).toBe("watched");
     expect(data.showWatchedCount).toBe(42);
-    expect(data.reviewCount).toBe(10);
-    expect(response.headers.get("Cache-Control")).toContain("s-maxage=3600");
+    expect(data.shows[0]).toMatchObject({
+      title: "Example",
+      imageUrl: "https://image.tmdb.org/t/p/w185/poster.jpg",
+      link: "https://www.serializd.com/show/Example-123",
+      year: "2024",
+    });
+    expect(fetchMock.mock.calls[0][0]).toContain("watchedpage_v2");
   });
 
-  it("uses SERIALIZD_USERNAME env when set", async () => {
+  it("falls back to unique recent diary shows when the watched endpoint fails", async () => {
     process.env.SERIALIZD_USERNAME = "customuser";
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        text: () => Promise.resolve(mockHtmlWithNextData),
-      }),
-    );
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 500 })
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({
+        reviews: [
+          { showId: 7, showName: "One", showBannerImage: "/one.jpg" },
+          { showId: 7, showName: "One", showBannerImage: "/one.jpg" },
+          { showId: 8, showName: "Two" },
+        ],
+      }) });
+    vi.stubGlobal("fetch", fetchMock);
 
-    const response = await GET(new Request("http://localhost:3000/api/serializd"));
+    const response = await GET();
     const data = await response.json();
 
     expect(response.status).toBe(200);
     expect(data.username).toBe("customuser");
-    expect(data.profileUrl).toContain("customuser");
+    expect(data.source).toBe("diary");
+    expect(data.shows).toHaveLength(2);
+    expect(fetchMock.mock.calls[1][0]).toContain("/customuser/diary");
   });
 
-  it("returns 500 and null values on fetch failure", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ ok: false }),
-    );
+  it("returns profile links and no shows when both sources fail", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 403 }));
 
-    const response = await GET(new Request("http://localhost:3000/api/serializd"));
+    const response = await GET();
     const data = await response.json();
 
-    expect(response.status).toBe(500);
-    expect(data.error).toBe("Failed to load Serializd");
-    expect(data.profileUrl).toBeNull();
-    expect(data.watchedUrl).toBeNull();
-    expect(data.reviewsUrl).toBeNull();
-    expect(data.showWatchedCount).toBeNull();
-    expect(data.reviewCount).toBeNull();
+    expect(response.status).toBe(502);
+    expect(data.shows).toEqual([]);
+    expect(data.watchedUrl).toContain("/baguirre/shows");
   });
 });

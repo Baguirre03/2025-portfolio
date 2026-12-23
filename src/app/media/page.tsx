@@ -20,6 +20,7 @@ type Movie = {
   watchedDate?: string;
   rating?: string;
   imageUrl?: string;
+  review?: string;
 };
 
 type SerializdProfile = {
@@ -28,7 +29,8 @@ type SerializdProfile = {
   reviewsUrl: string;
   username: string;
   showWatchedCount: number | null;
-  reviewCount: number | null;
+  source: "watched" | "diary" | null;
+  shows: { id: number; title: string; year?: string; imageUrl?: string; link: string }[];
 } | null;
 
 const GOODREADS_PROFILE =
@@ -37,7 +39,7 @@ const LETTERBOXD_PROFILE = "https://letterboxd.com/baguirre3/";
 
 export default function MediaPage() {
   const [activeTab, setActiveTab] = useState<"books" | "movies" | "shows">(
-    "books",
+    "movies",
   );
   const [books, setBooks] = useState<Book[]>([]);
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -94,18 +96,6 @@ export default function MediaPage() {
       <div className="flex gap-4 border-b border-border mb-6">
         <button
           type="button"
-          onClick={() => setActiveTab("books")}
-          className={`pb-2 px-1 text-base font-medium transition-colors flex items-center gap-2 ${
-            activeTab === "books"
-              ? "text-foreground border-b-2 border-primary"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          Books
-        </button>
-        <button
-          type="button"
           onClick={() => setActiveTab("movies")}
           className={`pb-2 px-1 text-base font-medium transition-colors flex items-center gap-2 ${
             activeTab === "movies"
@@ -126,7 +116,19 @@ export default function MediaPage() {
           }`}
         >
           <Tv className="w-4 h-4" />
-          Shows
+          TV Shows
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("books")}
+          className={`pb-2 px-1 text-base font-medium transition-colors flex items-center gap-2 ${
+            activeTab === "books"
+              ? "text-foreground border-b-2 border-primary"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <BookOpen className="w-4 h-4" />
+          Books
         </button>
       </div>
 
@@ -318,6 +320,11 @@ export default function MediaPage() {
                             Watched {movie.watchedDate}
                           </p>
                         )}
+                        {movie.review && (
+                          <p className="text-foreground/80 text-sm mt-2 whitespace-pre-line">
+                            {movie.review}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </Link>
@@ -347,51 +354,43 @@ export default function MediaPage() {
             </Link>
           </p>
           {serializdLoading ? (
-            <p className="text-muted-foreground">Loading…</p>
-          ) : serializd ? (
-            <div className="rounded-lg border border-border p-6 bg-muted/30">
-              {(serializd.showWatchedCount != null ||
-                serializd.reviewCount != null) && (
-                <p className="text-muted-foreground mb-4">
-                  {serializd.showWatchedCount != null &&
-                    `${serializd.showWatchedCount} show${serializd.showWatchedCount === 1 ? "" : "s"} watched`}
-                  {serializd.showWatchedCount != null &&
-                    serializd.reviewCount != null &&
-                    " · "}
-                  {serializd.reviewCount != null &&
-                    `${serializd.reviewCount} review${serializd.reviewCount === 1 ? "" : "s"}`}
-                </p>
+            <p className="text-muted-foreground">Loading shows…</p>
+          ) : serializd?.shows?.length ? (
+            <>
+              {serializd.source === "diary" && (
+                <p className="text-sm text-muted-foreground">Recently logged shows</p>
               )}
-              <p className="text-muted-foreground mb-4">
-                View all shows and reviews on Serializd.
-              </p>
-              <Link
-                href={serializd.watchedUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-primary font-medium hover:underline"
-              >
-                Watched shows <ExternalLink className="w-4 h-4" />
+              <ul className="space-y-3">
+                {serializd.shows.map((show) => (
+                  <li key={show.id} className="group border-b border-border pb-3">
+                    <Link href={show.link} target="_blank" rel="noopener noreferrer" className="flex items-start gap-3">
+                      {show.imageUrl && (
+                        <Image src={show.imageUrl} alt={show.title} width={48} height={72} className="rounded shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <h3 className="text-lg font-medium text-foreground group-hover:text-primary transition-colors">
+                          {show.title}
+                        </h3>
+                        {show.year && <p className="text-sm text-muted-foreground">{show.year}</p>}
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Link href={serializd.watchedUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+                All watched shows <ExternalLink className="w-3 h-3" />
               </Link>
-              <span className="mx-2 text-muted-foreground">·</span>
-              <Link
-                href={serializd.reviewsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-primary font-medium hover:underline"
-              >
-                Reviews <ExternalLink className="w-4 h-4" />
-              </Link>
-            </div>
+            </>
           ) : (
             <p className="text-muted-foreground">
+              Shows are unavailable right now. {" "}
               <Link
-                href="https://www.serializd.com/user/baguirre/reviews"
+                href={serializd?.watchedUrl ?? "https://www.serializd.com/user/baguirre/shows"}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-primary hover:underline"
               >
-                View my Serializd profile
+                View them on Serializd
               </Link>
             </p>
           )}
