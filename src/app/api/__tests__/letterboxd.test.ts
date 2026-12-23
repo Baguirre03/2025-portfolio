@@ -29,8 +29,7 @@ describe("GET /api/letterboxd", () => {
   it("returns 500 when username is not configured", async () => {
     delete process.env.LETTERBOXD_USERNAME;
 
-    const request = new Request("http://localhost:3000/api/letterboxd");
-    const response = await GET(request);
+    const response = await GET();
     const data = await response.json();
 
     expect(response.status).toBe(500);
@@ -46,8 +45,7 @@ describe("GET /api/letterboxd", () => {
       }),
     );
 
-    const request = new Request("http://localhost:3000/api/letterboxd");
-    const response = await GET(request);
+    const response = await GET();
     const data = await response.json();
 
     expect(response.status).toBe(200);
@@ -60,33 +58,13 @@ describe("GET /api/letterboxd", () => {
     expect(response.headers.get("Cache-Control")).toContain("s-maxage=3600");
   });
 
-  it("respects limit query param", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        text: () => Promise.resolve(mockRssXml),
-      }),
-    );
-
-    const request = new Request(
-      "http://localhost:3000/api/letterboxd?limit=1",
-    );
-    const response = await GET(request);
-    const data = await response.json();
-
-    expect(response.status).toBe(200);
-    expect(data.movies.length).toBeLessThanOrEqual(1);
-  });
-
   it("returns 500 and empty movies on fetch failure", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({ ok: false, statusText: "Not Found" }),
     );
 
-    const request = new Request("http://localhost:3000/api/letterboxd");
-    const response = await GET(request);
+    const response = await GET();
     const data = await response.json();
 
     expect(response.status).toBe(500);

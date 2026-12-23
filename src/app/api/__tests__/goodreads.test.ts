@@ -34,8 +34,7 @@ describe("GET /api/goodreads", () => {
   it("returns 500 when credentials are not configured", async () => {
     delete process.env.GOODREADS_USER_ID;
 
-    const request = new Request("http://localhost:3000/api/goodreads");
-    const response = await GET(request);
+    const response = await GET();
     const data = await response.json();
 
     expect(response.status).toBe(500);
@@ -51,13 +50,12 @@ describe("GET /api/goodreads", () => {
       }),
     );
 
-    const request = new Request("http://localhost:3000/api/goodreads");
-    const response = await GET(request);
+    const response = await GET();
     const data = await response.json();
 
     expect(response.status).toBe(200);
     expect(data.books).toBeDefined();
-    expect(data.books.length).toBeGreaterThanOrEqual(1);
+    expect(data.books).toHaveLength(2);
     expect(data.books[0]).toMatchObject({
       title: expect.any(String),
       author: expect.any(String),
@@ -66,33 +64,13 @@ describe("GET /api/goodreads", () => {
     expect(response.headers.get("Cache-Control")).toContain("s-maxage=3600");
   });
 
-  it("respects limit query param", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        text: () => Promise.resolve(mockRssXml),
-      }),
-    );
-
-    const request = new Request(
-      "http://localhost:3000/api/goodreads?limit=1",
-    );
-    const response = await GET(request);
-    const data = await response.json();
-
-    expect(response.status).toBe(200);
-    expect(data.books.length).toBeLessThanOrEqual(1);
-  });
-
   it("returns 500 and empty books on fetch failure", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({ ok: false, statusText: "Not Found" }),
     );
 
-    const request = new Request("http://localhost:3000/api/goodreads");
-    const response = await GET(request);
+    const response = await GET();
     const data = await response.json();
 
     expect(response.status).toBe(500);

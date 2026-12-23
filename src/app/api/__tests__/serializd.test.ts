@@ -31,7 +31,7 @@ describe("GET /api/serializd", () => {
       }),
     );
 
-    const response = await GET();
+    const response = await GET(new Request("http://localhost:3000/api/serializd"));
     const data = await response.json();
 
     expect(response.status).toBe(200);
@@ -54,7 +54,7 @@ describe("GET /api/serializd", () => {
       }),
     );
 
-    const response = await GET();
+    const response = await GET(new Request("http://localhost:3000/api/serializd"));
     const data = await response.json();
 
     expect(response.status).toBe(200);
@@ -68,7 +68,7 @@ describe("GET /api/serializd", () => {
       vi.fn().mockResolvedValue({ ok: false }),
     );
 
-    const response = await GET();
+    const response = await GET(new Request("http://localhost:3000/api/serializd"));
     const data = await response.json();
 
     expect(response.status).toBe(500);
