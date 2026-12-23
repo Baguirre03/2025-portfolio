@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Image from "next/image";
+import { getPhotoImageSrc } from "@/lib/photo-image";
 import { Photo } from "@/lib/types";
 import { Pencil, Check, X, Loader2, Trash2, Tag } from "lucide-react";
 import {
@@ -302,7 +303,8 @@ export default function PhotoGallery() {
             onClick={() => setSelectedPhoto(photo)}
           >
             <Image
-              src={photo.public_url}
+              src={getPhotoImageSrc(photo, 640)}
+              unoptimized={process.env.NODE_ENV === "development" || photo.bucket === "photos-private"}
               alt={photo.title || `Photo ${index}`}
               fill
               className="object-cover rounded cursor-zoom-in"
@@ -340,13 +342,13 @@ export default function PhotoGallery() {
               className={`relative w-full bg-transparent rounded-lg overflow-hidden ${editing ? "h-[35vh] md:h-[45vh]" : "h-[60vh] md:h-[70vh]"}`}
             >
               <Image
-                src={selectedPhoto.public_url}
+                src={getPhotoImageSrc(selectedPhoto, 1920)}
+                unoptimized={process.env.NODE_ENV === "development" || selectedPhoto.bucket === "photos-private"}
                 alt={selectedPhoto.title || "Selected photo"}
                 fill
                 className="object-contain"
                 sizes="100vw"
                 priority
-                // unoptimized={selectedPhoto.bucket === "photos-private"}
               />
             </div>
             <div

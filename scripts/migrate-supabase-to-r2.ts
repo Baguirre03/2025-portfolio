@@ -126,23 +126,32 @@ async function main() {
     credentials: { accessKeyId, secretAccessKey },
   });
 
-  const { data: photos, error } = await supabase
-    .from("photos")
-    .select("id, filename, bucket, public_url, mime_type")
-    .order("uploaded_at", { ascending: true });
+  // Supabase limits the number of rows returned by a single request.
+  const rows: PhotoRow[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("photos")
+      .select("id, filename, bucket, public_url, mime_type")
+      .order("uploaded_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
 
-  if (error) {
-    throw new Error(`Failed to fetch photos: ${error.message}`);
+    if (error) {
+      throw new Error(`Failed to fetch photos at offset ${offset}: ${error.message}`);
+    }
+
+    const page = (data ?? []) as PhotoRow[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
   }
-
-  const rows = (photos ?? []) as PhotoRow[];
   console.log(`Found ${rows.length} photo records to process.`);
 
   let migrated = 0;
   let skipped = 0;
   let failed = 0;
 
-  for (const photo of rows) {
+  async function migratePhoto(photo: PhotoRow) {
     const r2Bucket = getR2BucketName(
       photo.bucket,
       publicBucketName,
@@ -164,14 +173,16 @@ async function main() {
         }),
       );
       existsInR2 = true;
-    } catch {
-      existsInR2 = false;
+    } catch (error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } })
+        .$metadata?.httpStatusCode;
+      if (status !== 404) throw error;
     }
 
     if (isAlreadyMigrated(photo, publicUrlBase, existsInR2)) {
       console.log(`SKIP  ${photo.id}  ${r2Bucket}/${key}  (already in R2)`);
       skipped++;
-      continue;
+      return;
     }
 
     try {
@@ -217,10 +228,23 @@ async function main() {
       migrated++;
     } catch (err) {
       failed++;
-      const message = err instanceof Error ? err.message : String(err);
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null
+            ? JSON.stringify(err)
+            : String(err);
       console.error(`FAIL  ${photo.id}  ${r2Bucket}/${key}  ${message}`);
     }
   }
+
+  let nextIndex = 0;
+  async function worker() {
+    while (nextIndex < rows.length) {
+      await migratePhoto(rows[nextIndex++]);
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, () => worker()));
 
   console.log("\nMigration complete.");
   console.log(`  Migrated: ${migrated}`);

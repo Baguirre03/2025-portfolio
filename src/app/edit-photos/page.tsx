@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Image from "next/image";
+import { getPhotoImageSrc } from "@/lib/photo-image";
 import { Photo } from "@/lib/types";
 import { Tag, Loader2, CheckSquare, Square, Tags } from "lucide-react";
 import Link from "next/link";
@@ -356,7 +357,8 @@ export default function EditPhotosPage() {
               className="sr-only peer"
             />
             <Image
-              src={photo.public_url}
+              src={getPhotoImageSrc(photo, 640)}
+              unoptimized={process.env.NODE_ENV === "development" || photo.bucket === "photos-private"}
               alt={photo.title || `Photo ${index}`}
               fill
               className="object-cover rounded peer-checked:ring-2 peer-checked:ring-primary"

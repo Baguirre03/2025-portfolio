@@ -27,6 +27,18 @@ A modern, fast personal portfolio showcasing projects, writing, and photography.
 - **Build & Lint**: Turbopack, ESLint (next/core-web-vitals)
 - **Deployment**: Vercel
 
+## Photo Storage (Cloudflare R2)
+
+The gallery stores photo metadata and admin authentication in Supabase. Photo files live in two R2 buckets: one public, one private.
+
+1. In Cloudflare R2, create two **Standard** buckets. Keep the private bucket's public access disabled.
+2. Enable public access on the public bucket and use its `https://` URL as `R2_PUBLIC_URL`. The `r2.dev` URL works for initial setup, but Cloudflare rate limits it and recommends a custom domain for production. To connect one under **Settings → Public access → Custom Domains**, the domain must be managed by Cloudflare.
+3. Under **R2 → Overview → API Tokens**, create an **Object Read & Write** token scoped to both buckets. Copy its Access Key ID and Secret Access Key.
+4. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BUCKET_NAME`, `R2_PRIVATE_BUCKET_NAME`, and `R2_PUBLIC_URL` in `.env.local` and in the Vercel project's environment variables. Redeploy after changing `R2_PUBLIC_URL` so Next.js allows the new image host.
+5. With `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set locally, run `npm run migrate:storage`. The script copies missing files from Supabase Storage and updates photo URLs. It can be rerun when the public domain changes.
+
+Keep the old Supabase Storage files until the gallery has been checked after deployment.
+
 ## Project Structure
 
 ```
