@@ -24,16 +24,11 @@ async function signOut() {
   await supabase.auth.signOut({ scope: "global" });
 }
 
-export async function GET(request: Request) {
-  try {
-    await signOut();
-  } catch {}
+export async function POST(request: Request) {
+  if (request.headers.get("origin") !== new URL(request.url).origin) {
+    return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+  }
 
-  const redirectUrl = new URL("/login", request.url);
-  return NextResponse.redirect(redirectUrl);
-}
-
-export async function POST() {
   try {
     await signOut();
     return NextResponse.json(
@@ -42,9 +37,9 @@ export async function POST() {
         headers: { "Cache-Control": "no-store" },
       }
     );
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { success: false, error: `Failed to sign out, ${error}` },
+      { success: false, error: "Failed to sign out" },
       { status: 500 }
     );
   }

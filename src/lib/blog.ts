@@ -37,6 +37,7 @@ export function getAllBlogPosts(): BlogPost[] {
 export function getBlogPost(slug: string): BlogPost | null {
   try {
     const normalizedSlug = decodeURIComponent(slug);
+    if (!/^[A-Za-z0-9][A-Za-z0-9 _-]*$/.test(normalizedSlug)) return null;
     const fullPath = path.join(blogDirectory, `${normalizedSlug}.md`);
     const fileContents = fs.readFileSync(fullPath, "utf8");
     const { data, content } = matter(fileContents);
