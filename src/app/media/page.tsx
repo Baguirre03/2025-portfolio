@@ -60,6 +60,29 @@ export default function MediaPage() {
   const sortedShows = sortBy === "rating"
     ? [...(serializd?.shows ?? [])].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1))
     : serializd?.shows ?? [];
+  const sortControl = (
+    <div
+      role="group"
+      aria-label="Sort by"
+      className="inline-flex shrink-0 items-center rounded-full border border-border p-0.5"
+    >
+      {(["latest", "rating"] as const).map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={sortBy === option}
+          onClick={() => setSortBy(option)}
+          className={`rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            sortBy === option
+              ? "bg-foreground text-background"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {option === "latest" ? "Latest" : "Rating"}
+        </button>
+      ))}
+    </div>
+  );
 
   const fetchBooks = useCallback(() => {
     setBooksLoading(true);
@@ -144,21 +167,6 @@ export default function MediaPage() {
           Books
         </button>
       </div>
-
-      {activeTab !== "books" && (
-        <div className="mb-5 flex items-center justify-end gap-2 text-sm">
-          <label htmlFor="media-sort" className="text-muted-foreground">Sort by</label>
-          <select
-            id="media-sort"
-            value={sortBy}
-            onChange={(event) => setSortBy(event.target.value as "latest" | "rating")}
-            className="rounded-md border border-border bg-background px-2 py-1 text-foreground"
-          >
-            <option value="latest">Latest</option>
-            <option value="rating">Rating</option>
-          </select>
-        </div>
-      )}
 
       {activeTab === "books" &&
         (() => {
@@ -291,17 +299,20 @@ export default function MediaPage() {
 
       {activeTab === "movies" && (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            from{" "}
-            <Link
-              href={LETTERBOXD_PROFILE}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary hover:underline inline-flex items-center gap-1"
-            >
-              Letterboxd <ExternalLink className="w-3 h-3" />
-            </Link>
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="text-sm text-muted-foreground">
+              from{" "}
+              <Link
+                href={LETTERBOXD_PROFILE}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline inline-flex items-center gap-1"
+              >
+                Letterboxd <ExternalLink className="w-3 h-3" />
+              </Link>
+            </p>
+            {sortControl}
+          </div>
           {moviesLoading ? (
             <p className="text-muted-foreground">Loading movies…</p>
           ) : movies.length > 0 ? (
@@ -367,20 +378,23 @@ export default function MediaPage() {
 
       {activeTab === "shows" && (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            from{" "}
-            <Link
-              href={
-                serializd?.reviewsUrl ??
-                "https://www.serializd.com/user/baguirre/reviews"
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary hover:underline inline-flex items-center gap-1"
-            >
-              Serializd <ExternalLink className="w-3 h-3" />
-            </Link>
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="text-sm text-muted-foreground">
+              from{" "}
+              <Link
+                href={
+                  serializd?.reviewsUrl ??
+                  "https://www.serializd.com/user/baguirre/reviews"
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline inline-flex items-center gap-1"
+              >
+                Serializd <ExternalLink className="w-3 h-3" />
+              </Link>
+            </p>
+            {sortControl}
+          </div>
           {serializdLoading ? (
             <p className="text-muted-foreground">Loading shows…</p>
           ) : serializd?.shows?.length ? (
