@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import type { TouchEvent } from "react";
+import type { MouseEvent, TouchEvent } from "react";
 import Image from "next/image";
 import { getPhotoImageSrc } from "@/lib/photo-image";
 import { Photo } from "@/lib/types";
@@ -14,6 +14,18 @@ import {
 
 const PHOTOS_PAGE_SIZE = 24;
 const SWIPE_THRESHOLD = 50;
+
+/** The image element fills its box, so work out where object-contain actually draws the photo. */
+function isClickOnPhoto(event: MouseEvent<HTMLDivElement>): boolean {
+  const image = [...event.currentTarget.querySelectorAll("img")].find((img) => img.naturalWidth > 0);
+  if (!image) return false;
+  const box = event.currentTarget.getBoundingClientRect();
+  const scale = Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight);
+  return (
+    Math.abs(event.clientX - (box.left + box.width / 2)) <= (image.naturalWidth * scale) / 2 &&
+    Math.abs(event.clientY - (box.top + box.height / 2)) <= (image.naturalHeight * scale) / 2
+  );
+}
 
 /** Drop variant URLs that failed to load, so the image optimizer is used instead of the full original. */
 function withoutFailedVariants(photo: Photo, failed: ReadonlySet<string>): Photo {
@@ -421,7 +433,9 @@ export default function PhotoGallery() {
           <div className="relative w-full max-w-5xl max-h-full overflow-y-auto">
             <div
               className={`relative w-full bg-transparent rounded-lg overflow-hidden touch-pan-y ${editing ? "h-[35vh] md:h-[45vh]" : "h-[60vh] md:h-[70vh]"}`}
-              onClick={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                if (editing || confirmDelete || isClickOnPhoto(event)) event.stopPropagation();
+              }}
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
               onTouchCancel={() => {
@@ -468,7 +482,11 @@ export default function PhotoGallery() {
             </div>
             <div
               className={`${editing ? "mt-2" : "mt-4"} text-center text-white`}
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                if (editing || confirmDelete || (e.target as Element).closest("button")) {
+                  e.stopPropagation();
+                }
+              }}
             >
               {editing ? (
                 <form
