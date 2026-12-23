@@ -30,7 +30,7 @@ type SerializdProfile = {
   username: string;
   showWatchedCount: number | null;
   source: "watched" | "diary" | null;
-  shows: { id: number; title: string; year?: string; imageUrl?: string; link: string }[];
+  shows: { id: number; title: string; year?: string; imageUrl?: string; link: string; rating?: number }[];
 } | null;
 
 const GOODREADS_PROFILE =
@@ -372,6 +372,7 @@ export default function MediaPage() {
                           {show.title}
                         </h3>
                         {show.year && <p className="text-sm text-muted-foreground">{show.year}</p>}
+                        {show.rating && <p className="text-sm text-primary">Latest rating: {show.rating}/10</p>}
                       </div>
                     </Link>
                   </li>

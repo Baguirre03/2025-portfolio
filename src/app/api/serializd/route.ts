@@ -9,6 +9,7 @@ type Show = {
   imageUrl?: string;
   year?: string;
   link: string;
+  rating?: number;
 };
 
 type SerializdItem = {
@@ -18,6 +19,7 @@ type SerializdItem = {
   showBannerImage?: string;
   premierDate?: string;
   showPremiereDate?: string;
+  rating?: number | null;
 };
 
 async function getJson(url: string) {
@@ -34,7 +36,7 @@ async function getJson(url: string) {
   return response.json();
 }
 
-function toShow(item: SerializdItem): Show | null {
+function toShow(item: SerializdItem, ratings: Map<number, number>): Show | null {
   if (!item.showId || !item.showName) return null;
   const poster = item.bannerImage ?? item.showBannerImage;
   const date = item.premierDate ?? item.showPremiereDate;
@@ -51,6 +53,7 @@ function toShow(item: SerializdItem): Show | null {
       : undefined,
     year: date?.slice(0, 4),
     link: `${SERIALIZD_BASE}/show/${slug}-${item.showId}`,
+    rating: ratings.get(item.showId),
   };
 }
 
@@ -79,9 +82,28 @@ export async function GET() {
       source = "diary";
     }
 
+    // The watched endpoint has no personal ratings. The diary includes them;
+    // use each show's most recent rated entry, skipping unrated logs.
+    const ratings = new Map<number, number>();
+    try {
+      const diary = source === "diary"
+        ? { reviews: items }
+        : await getJson(`${API_BASE}/${encodeURIComponent(username)}/diary`);
+      if (Array.isArray(diary.reviews)) {
+        for (const entry of diary.reviews as SerializdItem[]) {
+          if (entry.showId && typeof entry.rating === "number" &&
+              entry.rating >= 1 && entry.rating <= 10 && !ratings.has(entry.showId)) {
+            ratings.set(entry.showId, entry.rating);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching Serializd ratings:", error);
+    }
+
     const seen = new Set<number>();
     const shows = items
-      .map(toShow)
+      .map((item) => toShow(item, ratings))
       .filter((show): show is Show => {
         if (!show || seen.has(show.id)) return false;
         seen.add(show.id);

@@ -33,6 +33,25 @@ describe("GET /api/serializd", () => {
     expect(fetchMock.mock.calls[0][0]).toContain("watchedpage_v2");
   });
 
+  it("adds the most recent personal rating from diary entries", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({
+        items: [{ showId: 123, showName: "Example" }], numberOfShows: 1,
+      }) })
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({
+        reviews: [
+          { showId: 123, showName: "Example", rating: 8 },
+          { showId: 123, showName: "Example", rating: 6 },
+        ],
+      }) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const data = await (await GET()).json();
+
+    expect(data.shows[0].rating).toBe(8);
+    expect(fetchMock.mock.calls[1][0]).toContain("/baguirre/diary");
+  });
+
   it("falls back to unique recent diary shows when the watched endpoint fails", async () => {
     process.env.SERIALIZD_USERNAME = "customuser";
     const fetchMock = vi.fn()
