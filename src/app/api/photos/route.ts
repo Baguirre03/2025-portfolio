@@ -60,11 +60,14 @@ export async function GET(request: Request) {
 
     const result = await Promise.all(
       items.map(async (p: Photo) => {
-        if (p.bucket === PRIVATE_BUCKET && role === "admin") {
+        if (p.bucket !== PRIVATE_BUCKET || role !== "admin") return p;
+        try {
           const signedUrl = await createSignedUrl(p.bucket, p.filename, 60 * 60);
           return { ...p, public_url: signedUrl };
+        } catch (error) {
+          console.error("Failed to sign private photo URL:", error);
+          return null;
         }
-        return p;
       }),
     );
 
@@ -74,7 +77,7 @@ export async function GET(request: Request) {
         : "public, s-maxage=60, stale-while-revalidate=300, max-age=60";
 
     return NextResponse.json(
-      { photos: result, nextCursor },
+      { photos: result.filter((photo): photo is Photo => photo !== null), nextCursor },
       { headers: { "Cache-Control": cacheControl } },
     );
   } catch (error) {
