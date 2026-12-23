@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
-import { createSignedUrl, PRIVATE_BUCKET } from "@/lib/r2";
+import { createSignedUrl, getPublicObjectUrl, PRIVATE_BUCKET } from "@/lib/r2";
+import { photoVariantKey } from "@/lib/photo-variant-key";
 import type { Photo } from "@/lib/types";
 
 const DEFAULT_LIMIT = 24;
@@ -60,10 +61,23 @@ export async function GET(request: Request) {
 
     const result = await Promise.all(
       items.map(async (p: Photo) => {
-        if (p.bucket !== PRIVATE_BUCKET || role !== "admin") return p;
+        const thumbnailKey = photoVariantKey(p.filename, "thumbnail");
+        const previewKey = photoVariantKey(p.filename, "preview");
+        if (p.bucket !== PRIVATE_BUCKET) {
+          return {
+            ...p,
+            thumbnail_url: getPublicObjectUrl(p.bucket, thumbnailKey),
+            preview_url: getPublicObjectUrl(p.bucket, previewKey),
+          };
+        }
+        if (role !== "admin") return null;
         try {
-          const signedUrl = await createSignedUrl(p.bucket, p.filename, 60 * 60);
-          return { ...p, public_url: signedUrl };
+          const [signedUrl, thumbnailUrl, previewUrl] = await Promise.all([
+            createSignedUrl(p.bucket, p.filename, 60 * 60),
+            createSignedUrl(p.bucket, thumbnailKey, 60 * 60),
+            createSignedUrl(p.bucket, previewKey, 60 * 60),
+          ]);
+          return { ...p, public_url: signedUrl, thumbnail_url: thumbnailUrl, preview_url: previewUrl };
         } catch (error) {
           console.error("Failed to sign private photo URL:", error);
           return null;
@@ -77,7 +91,7 @@ export async function GET(request: Request) {
         : "public, s-maxage=60, stale-while-revalidate=300, max-age=60";
 
     return NextResponse.json(
-      { photos: result.filter((photo): photo is Photo => photo !== null), nextCursor },
+      { photos: result.filter((photo) => photo !== null), nextCursor },
       { headers: { "Cache-Control": cacheControl } },
     );
   } catch (error) {

@@ -11,6 +11,8 @@ import {
   deleteObject,
 } from "@/lib/r2";
 import { ALLOWED_FILE_TYPES, MAX_FILE_SIZE } from "@/lib/upload";
+import { photoVariantKey } from "@/lib/photo-variant-key";
+import { uploadPhotoVariants } from "@/lib/photo-variants";
 
 export async function POST(request: Request) {
   const cookieStore = await cookies();
@@ -92,10 +94,23 @@ export async function POST(request: Request) {
 
   try {
     const fileBuffer = Buffer.from(await file.arrayBuffer());
-    await uploadObject(bucket, fileName, fileBuffer, {
-      contentType: file.type,
-      cacheControl: "public, max-age=3600",
-    });
+    const variantKeys = [
+      photoVariantKey(fileName, "thumbnail"),
+      photoVariantKey(fileName, "preview"),
+    ];
+    const cleanup = () => Promise.allSettled(
+      [fileName, ...variantKeys].map((key) => deleteObject(bucket, key)),
+    );
+    try {
+      await uploadPhotoVariants(bucket, fileName, fileBuffer);
+      await uploadObject(bucket, fileName, fileBuffer, {
+        contentType: file.type,
+        cacheControl: "public, max-age=3600",
+      });
+    } catch (error) {
+      await cleanup();
+      throw error;
+    }
 
     const storedUrl =
       bucket === PUBLIC_BUCKET
@@ -122,7 +137,7 @@ export async function POST(request: Request) {
       .single();
 
     if (insertError) {
-      await deleteObject(bucket, fileName);
+      await cleanup();
       throw insertError;
     }
 

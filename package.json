@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "migrate:storage": "tsx scripts/migrate-supabase-to-r2.ts"
+    "migrate:storage": "tsx scripts/migrate-supabase-to-r2.ts",
+    "backfill:photo-variants": "tsx scripts/backfill-photo-variants.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1075.0",

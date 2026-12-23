@@ -4,10 +4,21 @@ import { createServerClient } from "@supabase/ssr";
 import {
   createSignedUrl,
   deleteObject,
+  getPublicObjectUrl,
   isPhotoBucket,
   moveObject,
   PRIVATE_BUCKET,
 } from "@/lib/r2";
+import { photoVariantKey } from "@/lib/photo-variant-key";
+
+/** Tolerate only absent variants: any other failure could leave a public copy of a private photo. */
+async function moveVariant(from: string, to: string, key: string) {
+  try {
+    await moveObject(from, to, key);
+  } catch (error) {
+    if ((error as { name?: string }).name !== "NoSuchKey") throw error;
+  }
+}
 
 export async function PATCH(
   request: Request,
@@ -92,6 +103,10 @@ export async function PATCH(
       .single();
 
     if (current && current.bucket !== newBucket) {
+      await Promise.all([
+        moveVariant(current.bucket, newBucket, photoVariantKey(current.filename, "thumbnail")),
+        moveVariant(current.bucket, newBucket, photoVariantKey(current.filename, "preview")),
+      ]);
       const publicUrl = await moveObject(
         current.bucket,
         newBucket,
@@ -119,9 +134,21 @@ export async function PATCH(
   }
 
   let photo = data;
+  const thumbnailKey = photoVariantKey(photo.filename, "thumbnail");
+  const previewKey = photoVariantKey(photo.filename, "preview");
   if (photo.bucket === PRIVATE_BUCKET) {
-    const signedUrl = await createSignedUrl(photo.bucket, photo.filename, 60 * 60);
-    photo = { ...photo, public_url: signedUrl };
+    const [signedUrl, thumbnailUrl, previewUrl] = await Promise.all([
+      createSignedUrl(photo.bucket, photo.filename, 60 * 60),
+      createSignedUrl(photo.bucket, thumbnailKey, 60 * 60),
+      createSignedUrl(photo.bucket, previewKey, 60 * 60),
+    ]);
+    photo = { ...photo, public_url: signedUrl, thumbnail_url: thumbnailUrl, preview_url: previewUrl };
+  } else {
+    photo = {
+      ...photo,
+      thumbnail_url: getPublicObjectUrl(photo.bucket, thumbnailKey),
+      preview_url: getPublicObjectUrl(photo.bucket, previewKey),
+    };
   }
 
   return NextResponse.json({ photo });
@@ -183,7 +210,11 @@ export async function DELETE(
     return NextResponse.json({ error: "Photo not found" }, { status: 404 });
   }
 
-  await deleteObject(photo.bucket, photo.filename);
+  await Promise.all([
+    deleteObject(photo.bucket, photo.filename),
+    deleteObject(photo.bucket, photoVariantKey(photo.filename, "thumbnail")),
+    deleteObject(photo.bucket, photoVariantKey(photo.filename, "preview")),
+  ]);
 
   const { error: deleteError } = await adminClient
     .from("photos")

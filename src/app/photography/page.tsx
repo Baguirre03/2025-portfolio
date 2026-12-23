@@ -15,6 +15,15 @@ import {
 const PHOTOS_PAGE_SIZE = 24;
 const SWIPE_THRESHOLD = 50;
 
+/** Drop variant URLs that failed to load, so the image optimizer is used instead of the full original. */
+function withoutFailedVariants(photo: Photo, failed: ReadonlySet<string>): Photo {
+  return {
+    ...photo,
+    thumbnail_url: photo.thumbnail_url && !failed.has(photo.thumbnail_url) ? photo.thumbnail_url : undefined,
+    preview_url: photo.preview_url && !failed.has(photo.preview_url) ? photo.preview_url : undefined,
+  };
+}
+
 async function fetchMe(): Promise<{ isAdmin: boolean }> {
   const res = await fetch("/api/me");
   if (!res.ok) throw new Error("Failed to fetch");
@@ -45,6 +54,9 @@ async function fetchAllTags(): Promise<{ tags: string[] }> {
 export default function PhotoGallery() {
   const queryClient = useQueryClient();
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
+  const [loadedPhotoIds, setLoadedPhotoIds] = useState<ReadonlySet<string>>(new Set());
+  const [failedVariants, setFailedVariants] = useState<ReadonlySet<string>>(new Set());
+  const [failedPhotoId, setFailedPhotoId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editData, setEditData] = useState({
     title: "",
@@ -60,6 +72,7 @@ export default function PhotoGallery() {
   const [showTagFilter, setShowTagFilter] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const preloadedImagesRef = useRef<HTMLImageElement[]>([]);
 
   const { data: meData } = useQuery({
     queryKey: ["me"],
@@ -99,6 +112,7 @@ export default function PhotoGallery() {
       activeTag ? photos.filter((p) => p.tags?.includes(activeTag)) : photos,
     [activeTag, photos],
   );
+  const selectedDisplay = selectedPhoto && withoutFailedVariants(selectedPhoto, failedVariants);
 
   const navigatePhoto = useCallback(
     (direction: 1 | -1) => {
@@ -113,6 +127,34 @@ export default function PhotoGallery() {
     },
     [filteredPhotos],
   );
+
+  const markLoaded = useCallback((id: string) => {
+    setLoadedPhotoIds((ids) => (ids.has(id) ? ids : new Set(ids).add(id)));
+  }, []);
+  const markVariantFailed = useCallback((url: string) => {
+    setFailedVariants((urls) => (urls.has(url) ? urls : new Set(urls).add(url)));
+  }, []);
+
+  const selectedLoaded = selectedPhoto !== null && loadedPhotoIds.has(selectedPhoto.id);
+
+  // Fetch neighbors only once the current photo is in, so they never slow it down.
+  useEffect(() => {
+    if (!selectedPhoto || !selectedLoaded || filteredPhotos.length < 2) return;
+    const index = filteredPhotos.findIndex((photo) => photo.id === selectedPhoto.id);
+    if (index < 0) return;
+    const neighbors = [
+      filteredPhotos[(index + 1) % filteredPhotos.length],
+      filteredPhotos[(index - 1 + filteredPhotos.length) % filteredPhotos.length],
+      filteredPhotos[(index + 2) % filteredPhotos.length],
+    ];
+    preloadedImagesRef.current = neighbors.flatMap((photo) => {
+      if (!photo.preview_url) return [];
+      const image = new window.Image();
+      image.onload = () => markLoaded(photo.id);
+      image.src = photo.preview_url;
+      return [image];
+    });
+  }, [selectedPhoto, selectedLoaded, filteredPhotos, markLoaded]);
 
   const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
     if (editing || confirmDelete || event.touches.length !== 1) {
@@ -341,14 +383,15 @@ export default function PhotoGallery() {
             onClick={() => setSelectedPhoto(photo)}
           >
             <Image
-              src={getPhotoImageSrc(photo, 640)}
-              unoptimized={process.env.NODE_ENV === "development" || photo.bucket === "photos-private"}
+              src={getPhotoImageSrc(withoutFailedVariants(photo, failedVariants), 640)}
+              unoptimized={Boolean(withoutFailedVariants(photo, failedVariants).thumbnail_url) || process.env.NODE_ENV === "development" || photo.bucket === "photos-private"}
               alt={photo.title || `Photo ${index}`}
               fill
               className="object-cover rounded cursor-zoom-in"
               sizes="(max-width: 768px) 50vw, 20vw"
-              loading={index < 18 ? "eager" : "lazy"}
-              priority={index < 6}
+              loading={index < 6 ? "eager" : "lazy"}
+              priority={index < 2}
+              onError={() => photo.thumbnail_url && markVariantFailed(photo.thumbnail_url)}
             />
           </button>
         ))}
@@ -385,15 +428,43 @@ export default function PhotoGallery() {
                 touchStartRef.current = null;
               }}
             >
+              {!selectedLoaded && selectedDisplay?.thumbnail_url && (
+                <Image
+                  key={`thumbnail-${selectedPhoto.id}`}
+                  src={selectedDisplay.thumbnail_url}
+                  unoptimized
+                  alt=""
+                  fill
+                  className="object-contain blur-lg"
+                  sizes="100vw"
+                />
+              )}
               <Image
-                src={getPhotoImageSrc(selectedPhoto, 1920)}
-                unoptimized={process.env.NODE_ENV === "development" || selectedPhoto.bucket === "photos-private"}
+                key={selectedPhoto.id}
+                src={getPhotoImageSrc(selectedDisplay ?? selectedPhoto, 1920)}
+                unoptimized={Boolean(selectedDisplay?.preview_url) || process.env.NODE_ENV === "development" || selectedPhoto.bucket === "photos-private"}
                 alt={selectedPhoto.title || "Selected photo"}
                 fill
                 className="object-contain"
                 sizes="100vw"
                 priority
+                onLoad={() => markLoaded(selectedPhoto.id)}
+                onError={() => {
+                  if (selectedDisplay?.preview_url) markVariantFailed(selectedDisplay.preview_url);
+                  else setFailedPhotoId(selectedPhoto.id);
+                }}
               />
+              {!selectedLoaded && (
+                <div className="absolute inset-0 flex items-center justify-center text-white" aria-live="polite">
+                  {failedPhotoId === selectedPhoto.id ? (
+                    <span className="rounded bg-black/60 px-3 py-2 text-sm">Photo unavailable</span>
+                  ) : (
+                    <span className="flex items-center gap-2 rounded bg-black/60 px-3 py-2 text-sm">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Loading photo…
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
             <div
               className={`${editing ? "mt-2" : "mt-4"} text-center text-white`}
