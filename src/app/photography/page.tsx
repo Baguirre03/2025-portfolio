@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import type { TouchEvent } from "react";
 import Image from "next/image";
 import { getPhotoImageSrc } from "@/lib/photo-image";
 import { Photo } from "@/lib/types";
@@ -12,6 +13,7 @@ import {
 } from "@tanstack/react-query";
 
 const PHOTOS_PAGE_SIZE = 24;
+const SWIPE_THRESHOLD = 50;
 
 async function fetchMe(): Promise<{ isAdmin: boolean }> {
   const res = await fetch("/api/me");
@@ -57,6 +59,7 @@ export default function PhotoGallery() {
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [showTagFilter, setShowTagFilter] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const { data: meData } = useQuery({
     queryKey: ["me"],
@@ -91,6 +94,53 @@ export default function PhotoGallery() {
     () => data?.pages.flatMap((p) => p.photos) ?? [],
     [data],
   );
+  const filteredPhotos = useMemo(
+    () =>
+      activeTag ? photos.filter((p) => p.tags?.includes(activeTag)) : photos,
+    [activeTag, photos],
+  );
+
+  const navigatePhoto = useCallback(
+    (direction: 1 | -1) => {
+      setSelectedPhoto((current) => {
+        if (!current) return null;
+        const currentIndex = filteredPhotos.findIndex((p) => p.id === current.id);
+        if (currentIndex === -1 || filteredPhotos.length < 2) return current;
+        return filteredPhotos[
+          (currentIndex + direction + filteredPhotos.length) % filteredPhotos.length
+        ];
+      });
+    },
+    [filteredPhotos],
+  );
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (editing || confirmDelete || event.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    touchStartRef.current = {
+      x: event.touches[0].clientX,
+      y: event.touches[0].clientY,
+    };
+  };
+
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || editing || confirmDelete || event.changedTouches.length !== 1) {
+      return;
+    }
+
+    const deltaX = event.changedTouches[0].clientX - start.x;
+    const deltaY = event.changedTouches[0].clientY - start.y;
+    if (
+      Math.abs(deltaX) >= SWIPE_THRESHOLD &&
+      Math.abs(deltaX) > Math.abs(deltaY)
+    ) {
+      navigatePhoto(deltaX < 0 ? 1 : -1);
+    }
+  };
 
   const saveEditsMutation = useMutation({
     mutationFn: async ({
@@ -211,15 +261,7 @@ export default function PhotoGallery() {
 
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
-        const currentIndex = photos.findIndex((p) => p.id === selectedPhoto.id);
-        if (currentIndex === -1 || photos.length === 0) return;
-
-        const nextIndex =
-          e.key === "ArrowRight"
-            ? (currentIndex + 1) % photos.length
-            : (currentIndex - 1 + photos.length) % photos.length;
-
-        setSelectedPhoto(photos[nextIndex]);
+        navigatePhoto(e.key === "ArrowRight" ? 1 : -1);
       }
     };
     if (selectedPhoto) {
@@ -228,7 +270,7 @@ export default function PhotoGallery() {
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [selectedPhoto, photos, editing, isAdmin, startEditing]);
+  }, [selectedPhoto, editing, isAdmin, startEditing, navigatePhoto]);
 
   const cancelEditing = useCallback(() => {
     setEditing(false);
@@ -273,10 +315,6 @@ export default function PhotoGallery() {
     observer.observe(loadMoreRef.current);
     return () => observer.disconnect();
   }, [hasNextPage, loadingMore, handleLoadMore]);
-
-  const filteredPhotos = activeTag
-    ? photos.filter((p) => p.tags?.includes(activeTag))
-    : photos;
 
   const error = photosError?.message ?? null;
 
@@ -339,7 +377,13 @@ export default function PhotoGallery() {
         >
           <div className="relative w-full max-w-5xl max-h-full overflow-y-auto">
             <div
-              className={`relative w-full bg-transparent rounded-lg overflow-hidden ${editing ? "h-[35vh] md:h-[45vh]" : "h-[60vh] md:h-[70vh]"}`}
+              className={`relative w-full bg-transparent rounded-lg overflow-hidden touch-pan-y ${editing ? "h-[35vh] md:h-[45vh]" : "h-[60vh] md:h-[70vh]"}`}
+              onClick={(event) => event.stopPropagation()}
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={() => {
+                touchStartRef.current = null;
+              }}
             >
               <Image
                 src={getPhotoImageSrc(selectedPhoto, 1920)}
