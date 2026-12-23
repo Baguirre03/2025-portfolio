@@ -37,6 +37,11 @@ const GOODREADS_PROFILE =
   "https://www.goodreads.com/user/show/189030126-benjamin-aguirre";
 const LETTERBOXD_PROFILE = "https://letterboxd.com/baguirre3/";
 
+function movieRatingValue(rating?: string): number {
+  if (!rating) return -1;
+  return (rating.match(/★/g)?.length ?? 0) + (rating.includes("½") ? 0.5 : 0);
+}
+
 export default function MediaPage() {
   const [activeTab, setActiveTab] = useState<"books" | "movies" | "shows">(
     "movies",
@@ -47,6 +52,14 @@ export default function MediaPage() {
   const [booksLoading, setBooksLoading] = useState(true);
   const [moviesLoading, setMoviesLoading] = useState(true);
   const [serializdLoading, setSerializdLoading] = useState(true);
+  const [sortBy, setSortBy] = useState<"latest" | "rating">("latest");
+
+  const sortedMovies = sortBy === "rating"
+    ? [...movies].sort((a, b) => movieRatingValue(b.rating) - movieRatingValue(a.rating))
+    : movies;
+  const sortedShows = sortBy === "rating"
+    ? [...(serializd?.shows ?? [])].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1))
+    : serializd?.shows ?? [];
 
   const fetchBooks = useCallback(() => {
     setBooksLoading(true);
@@ -131,6 +144,21 @@ export default function MediaPage() {
           Books
         </button>
       </div>
+
+      {activeTab !== "books" && (
+        <div className="mb-5 flex items-center justify-end gap-2 text-sm">
+          <label htmlFor="media-sort" className="text-muted-foreground">Sort by</label>
+          <select
+            id="media-sort"
+            value={sortBy}
+            onChange={(event) => setSortBy(event.target.value as "latest" | "rating")}
+            className="rounded-md border border-border bg-background px-2 py-1 text-foreground"
+          >
+            <option value="latest">Latest</option>
+            <option value="rating">Rating</option>
+          </select>
+        </div>
+      )}
 
       {activeTab === "books" &&
         (() => {
@@ -278,7 +306,7 @@ export default function MediaPage() {
             <p className="text-muted-foreground">Loading movies…</p>
           ) : movies.length > 0 ? (
             <ul className="space-y-3">
-              {movies.map((movie, index) => (
+              {sortedMovies.map((movie, index) => (
                 <li
                   key={`${movie.link}-${index}`}
                   className="group border-b border-border pb-3"
@@ -361,7 +389,7 @@ export default function MediaPage() {
                 <p className="text-sm text-muted-foreground">Recently logged shows</p>
               )}
               <ul className="space-y-3">
-                {serializd.shows.map((show) => (
+                {sortedShows.map((show) => (
                   <li key={show.id} className="group border-b border-border pb-3">
                     <Link href={show.link} target="_blank" rel="noopener noreferrer" className="flex items-start gap-3">
                       {show.imageUrl && (
